@@ -88,11 +88,6 @@ void setup() {
 
 void loop() {
     if (take_photo) {
-        Serial.println("Triggered! Capturing...");
-        
-        // Brief pause to allow camera sensor to stabilize
-        delay(200); 
-
         camera_fb_t *pic = esp_camera_fb_get();
         if (pic) {
             
