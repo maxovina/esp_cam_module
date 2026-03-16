@@ -47,57 +47,54 @@ HTTPClient http;
 
 
 void httpTask(void *pvParameters) {
+    const int maxRetries = 3;
+    const int retryDelayMs = 2000;
+
     for(;;){
         if (xQueueReceive(dataQueue, &myData, portMAX_DELAY)){
             unsigned long startTime = millis();
             
-            // Diagnostic: Capture memory state before camera acquisition
-            size_t freeInternalStart = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-            size_t freePSRAMStart = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-            
-            camera_fb_t *pic = esp_camera_fb_get();
+            bool success = false;
+            int attempts = 0;
+
+            camera_fb_t *pic = esp_camera_fb_get(); 
             if (pic) {
-                // Diagnostic: Monitor heap after acquisition
-                size_t freeInternalMid = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-                size_t largestBlockInternal = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-                
-                Serial.printf("\n--- Diagnostic Telemetry ---\n");
-                Serial.printf("Image Length: %zu bytes\n", pic->len);
-                Serial.printf("Internal SRAM Free: %zu (Min: %zu)\n", freeInternalMid, heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
-                Serial.printf("Largest Contiguous Internal Block: %zu\n", largestBlockInternal);
-                Serial.printf("PSRAM Free: %zu\n", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-                Serial.printf("Stack High Water Mark: %u\n", uxTaskGetStackHighWaterMark(NULL));
+                    while(!success && attempts < maxRetries){
+                        attempts++;
 
-                http.begin(serverName);
-                http.addHeader("X-API-Key", "secret");
-                http.addHeader("Content-Type", "image/jpeg");
-                http.setReuse(false); // Force a clean handshake for every single image
+                        http.begin(serverName);
+                        http.addHeader("X-API-Key", "secret");
+                        http.addHeader("Content-Type", "image/jpeg");
+                        http.setReuse(false);
 
-                // Optimization: Pass pic->buf directly to avoid redundant allocation
-                int httpResponseCode = http.POST(pic->buf, pic->len);
-                unsigned long duration = millis() - startTime;
+                        int httpResponseCode = http.POST(pic->buf, pic->len);
+                        unsigned long duration = millis() - startTime;
 
-                if (httpResponseCode > 0) {
-                    Serial.printf("HTTP Success: %d (Duration: %lu ms)\n", httpResponseCode, duration);
-                } else {
-                    // Diagnostic: Map error code to specific failure mode
-                    Serial.printf("HTTP Error: %s (Code: %d)\n", http.errorToString(httpResponseCode).c_str(), httpResponseCode);
-                    if (httpResponseCode == HTTPC_ERROR_CONNECTION_REFUSED || httpResponseCode == -1) {
-                        Serial.println("Analysis: Possible TCP timeout or buffer exhaustion.");
+                        if (httpResponseCode > 0) {
+                            Serial.printf("HTTP Success: %d (Duration: %lu ms) (Attempt %d/%d)\n", 
+                                httpResponseCode, 
+                                duration,
+                                attempts,
+                                maxRetries    
+                            );
+                            success = true;
+                        } else {
+                            Serial.printf("HTTP Error: %s (Code: %d) (Attempt %d/%d) \n", 
+                                http.errorToString(httpResponseCode).c_str(), 
+                                httpResponseCode,
+                                attempts,
+                                maxRetries
+                            );
+                        }
+                        http.end(); 
                     }
-                    Serial.printf("WiFi Status: %d\n", WiFi.status());
-                    if (WiFi.status() != WL_CONNECTED) {
-                        Serial.println("Diagnosis: WiFi disconnected during transmission.");
+                    if (!success){
+                        Serial.printf("E: Transmission failed after %d retries", maxRetries);
                     }
-                }
-                
-                http.end();
-                esp_camera_fb_return(pic);
+                    esp_camera_fb_return(pic);
             } else {
                 Serial.println("E: Camera capture failed - buffer unavailable.");
             }
-
-            // Post-upload cooldown
             vTaskDelay(pdMS_TO_TICKS(1000));
         }
     }
@@ -118,7 +115,6 @@ void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
 void setup() {
     Serial.begin(115200);
     dataQueue = xQueueCreate(10, sizeof(struct_message));
-    http.setTimeout(10000); // Set to 10 seconds
     if (esp_camera_init(&camera_config) != ESP_OK) {
         Serial.println("\nCamera Init Failed");
         return;
@@ -138,10 +134,7 @@ void setup() {
     wifi_second_chan_t secondChannel;
     esp_wifi_get_channel(&currentChannel, &secondChannel);
     Serial.printf("Actual Radio Channel: %d\n", currentChannel);
-    // Serial.println("\nWiFi Connected");
-    // Serial.printf("\nConnected to AP on Channel: %d\n", WiFi.channel());
 
-    // Initialize ESP-NOW
     if (esp_now_init() != ESP_OK) {
         Serial.println("ESP-NOW Init Failed");
         return;
