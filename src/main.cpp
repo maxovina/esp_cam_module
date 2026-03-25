@@ -10,14 +10,16 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <esp_wifi.h>
+#include <Preferences.h>
 #include "camera_config.h"
 
 QueueHandle_t dataQueue;
+Preferences preferences;
 
 const char* ssid = "O2-Internet-439";
 const char* password = "ErcFQChg";
 
-const char* serverName = "http://10.0.0.1:5000/doorbell";
+const char* serverName = "http://10.0.0.4:5000/doorbell";
 
 IPAddress local_IP(10, 0, 0, 16);
 IPAddress gateway(10, 0, 0, 138);
@@ -46,6 +48,9 @@ void readMacAddress(){
 HTTPClient http;
 
 
+
+
+
 void httpTask(void *pvParameters) {
     const int maxRetries = 3;
     const int retryDelayMs = 2000;
@@ -58,6 +63,8 @@ void httpTask(void *pvParameters) {
             int attempts = 0;
 
             camera_fb_t *pic = esp_camera_fb_get(); 
+            esp_camera_fb_return(pic); // Discard stale frame
+            pic = esp_camera_fb_get(); // Capture fresh frame
             if (pic) {
                     while(!success && attempts < maxRetries){
                         attempts++;
@@ -114,26 +121,62 @@ void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
 
 void setup() {
     Serial.begin(115200);
+
     dataQueue = xQueueCreate(10, sizeof(struct_message));
-    if (esp_camera_init(&camera_config) != ESP_OK) {
-        Serial.println("\nCamera Init Failed");
-        return;
-    }
-    Serial.println("\nCamera Initialized");
+
+    preferences.begin("wifi-meta", false);
+
     WiFi.config(local_IP, gateway, subnet);
     WiFi.mode(WIFI_AP_STA);
     WiFi.setSleep(false);
-    readMacAddress();
-    WiFi.begin(ssid, password);
-    while (WiFi.status() != WL_CONNECTED) {
-        delay(500);
-        Serial.print(".");
+
+    int lastChannel = preferences.getInt("channel", 0);
+    uint8_t lastBSSID[6];
+    preferences.getBytes("bssid", lastBSSID, 6);
+    char bssidStr[18];
+    snprintf(bssidStr, sizeof(bssidStr), "%02X:%02X:%02X:%02X:%02X:%02X",
+         lastBSSID[0], lastBSSID[1], lastBSSID[2],
+         lastBSSID[3], lastBSSID[4], lastBSSID[5]);
+    Serial.printf("Saved channel: %d | Saved BSSID: %s\n", lastChannel, bssidStr);
+
+    if (lastChannel != 0 && lastBSSID != 0){
+        Serial.printf("Attempting BSSID pinning\n");
+        WiFi.begin(ssid, password, lastChannel, lastBSSID);
+    } else {
+        Serial.printf("Attempting standard AP connecting\n");
+        WiFi.begin(ssid, password);
     }
+
+    unsigned long startAttempt = millis();
+    while(WiFi.status() != WL_CONNECTED && millis() - startAttempt < 2000) { 
+            delay(100); 
+            Serial.print(".");
+        }
+
+    
+    if (WiFi.status() != WL_CONNECTED) {
+        WiFi.begin(ssid, password); 
+        while (WiFi.status() != WL_CONNECTED) { 
+            delay(500); 
+            Serial.print(".");
+        }
+
+    }
+
+    preferences.putInt("channel", WiFi.channel());
+    preferences.putBytes("bssid", WiFi.BSSID(), 6);
+    preferences.end();
 
     uint8_t currentChannel;
     wifi_second_chan_t secondChannel;
     esp_wifi_get_channel(&currentChannel, &secondChannel);
     Serial.printf("Actual Radio Channel: %d\n", currentChannel);
+
+    if (esp_camera_init(&camera_config) != ESP_OK) {
+        Serial.println("\nCamera Init Failed");
+        return;
+    }
+    Serial.println("\nCamera Initialized");
 
     if (esp_now_init() != ESP_OK) {
         Serial.println("ESP-NOW Init Failed");

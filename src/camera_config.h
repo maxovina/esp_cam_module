@@ -1,3 +1,6 @@
+#ifndef CAMERA_CONFIG_H
+#define CAMERA_CONFIG_H
+
 #include "esp_camera.h"
 #include "camera_pins.h"
 
@@ -28,3 +31,5 @@ static camera_config_t camera_config = {
     .fb_count = 1,
     .grab_mode = CAMERA_GRAB_WHEN_EMPTY
 };
+
+#endif
