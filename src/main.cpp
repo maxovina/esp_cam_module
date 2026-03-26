@@ -16,6 +16,15 @@
 QueueHandle_t dataQueue;
 Preferences preferences;
 
+const uint8_t BTN_PIN = 12;
+uint8_t lastState = LOW;
+int currentState; 
+
+unsigned long lastSendTime = 0;
+const unsigned long sendInterval = 5000; 
+
+uint8_t dummy = 1;
+
 const char* ssid = "O2-Internet-439";
 const char* password = "ErcFQChg";
 
@@ -24,12 +33,6 @@ const char* serverName = "http://10.0.0.4:5000/doorbell";
 IPAddress local_IP(10, 0, 0, 16);
 IPAddress gateway(10, 0, 0, 138);
 IPAddress subnet(255, 255, 255, 0);
-
-typedef struct struct_message {
-    uint8_t buttonPressed; 
-} struct_message;
-
-struct_message myData;
 
 void readMacAddress(){
   uint8_t baseMac[6];
@@ -55,8 +58,10 @@ void httpTask(void *pvParameters) {
     const int maxRetries = 3;
     const int retryDelayMs = 2000;
 
+    uint8_t buffer;
+
     for(;;){
-        if (xQueueReceive(dataQueue, &myData, portMAX_DELAY)){
+        if (xQueueReceive(dataQueue, &buffer, portMAX_DELAY)){
             unsigned long startTime = millis();
             
             bool success = false;
@@ -107,22 +112,15 @@ void httpTask(void *pvParameters) {
     }
 }
 
-// 4. Fast Callback
-void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
-    if (len == sizeof(myData)) {
-      memcpy(&myData, incomingData, len);
-      if(myData.buttonPressed == 1) {
-        xQueueSend(dataQueue, &myData, 0);
-      }
-    }
-}
-
 
 
 void setup() {
     Serial.begin(115200);
 
-    dataQueue = xQueueCreate(10, sizeof(struct_message));
+
+    dataQueue = xQueueCreate(10, sizeof(uint8_t));
+
+    pinMode(BTN_PIN, INPUT_PULLUP);
 
     preferences.begin("wifi-meta", false);
 
@@ -178,16 +176,28 @@ void setup() {
     }
     Serial.println("\nCamera Initialized");
 
-    if (esp_now_init() != ESP_OK) {
-        Serial.println("ESP-NOW Init Failed");
-        return;
-    }
-    Serial.println("ESP-NOW Initialized");
-    esp_now_register_recv_cb(esp_now_recv_cb_t(OnDataRecv));
-
     xTaskCreate(httpTask, "HTTP_Task", 4096, NULL, 1, NULL);
-    Serial.println("Ready! Press the button on the trigger ESP32...");
+    Serial.println("Ready! Press the button...");
 }
 
 void loop() {
+  currentState = digitalRead(BTN_PIN);
+  unsigned long currentTime = millis();
+
+  if (lastState == LOW && currentState == HIGH) {
+    Serial.println("Button Pressed!");
+    if (currentTime - lastSendTime >= sendInterval) {
+      xQueueSend(dataQueue, &dummy, 0);
+      lastSendTime = currentTime; 
+    } else {
+      // Calculate and display the remaining time
+      float timeLeft = (sendInterval - (currentTime - lastSendTime)) / 1000.0;
+      Serial.print("Cooldown active. Please wait ");
+      Serial.print(timeLeft);
+      Serial.println("s.");
+    }
+  }
+
+  lastState = currentState;
+  delay(10); 
 }
