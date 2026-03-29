@@ -12,23 +12,29 @@
 #include <esp_wifi.h>
 #include <Preferences.h>
 #include "camera_config.h"
+#include "button_handler.h"
+#include "http_task.h"
 
 QueueHandle_t dataQueue;
+static HttpTaskParams httpParams;
+
 Preferences preferences;
 
+
 const uint8_t BTN_PIN = 12;
-uint8_t lastState = LOW;
-int currentState; 
 
-unsigned long lastSendTime = 0;
-const unsigned long sendInterval = 5000; 
+// uint8_t lastState = LOW;
+// int currentState; 
 
-uint8_t dummy = 1;
+// unsigned long lastSendTime = 0;
+// const unsigned long sendInterval = 5000; 
+
+// uint8_t dummy = 1;
 
 const char* ssid = "O2-Internet-439";
 const char* password = "ErcFQChg";
 
-const char* serverName = "http://10.0.0.4:5000/doorbell";
+// const char* serverName = "http://10.0.0.4:5000/doorbell";
 
 IPAddress local_IP(10, 0, 0, 16);
 IPAddress gateway(10, 0, 0, 138);
@@ -48,77 +54,77 @@ void readMacAddress(){
 
 
 
-HTTPClient http;
+// HTTPClient http;
 
 
 
 
 
-void httpTask(void *pvParameters) {
-    const int maxRetries = 3;
-    const int retryDelayMs = 2000;
+// void httpTask(void *pvParameters) {
+//     const int maxRetries = 3;
+//     const int retryDelayMs = 2000;
 
-    uint8_t buffer;
+//     uint8_t buffer;
 
-    for(;;){
-        if (xQueueReceive(dataQueue, &buffer, portMAX_DELAY)){
-            unsigned long startTime = millis();
+//     for(;;){
+//         if (xQueueReceive(dataQueue, &buffer, portMAX_DELAY)){
+//             unsigned long startTime = millis();
             
-            bool success = false;
-            int attempts = 0;
+//             bool success = false;
+//             int attempts = 0;
 
-            camera_fb_t *pic = esp_camera_fb_get(); 
-            esp_camera_fb_return(pic); // Discard stale frame
-            pic = esp_camera_fb_get(); // Capture fresh frame
-            if (pic) {
-                    while(!success && attempts < maxRetries){
-                        attempts++;
+//             camera_fb_t *pic = esp_camera_fb_get(); 
+//             esp_camera_fb_return(pic); // Discard stale frame
+//             pic = esp_camera_fb_get(); // Capture fresh frame
+//             if (pic) {
+//                     while(!success && attempts < maxRetries){
+//                         attempts++;
 
-                        http.begin(serverName);
-                        http.addHeader("X-API-Key", "secret");
-                        http.addHeader("Content-Type", "image/jpeg");
-                        http.setReuse(false);
+//                         http.begin(serverName);
+//                         http.addHeader("X-API-Key", "secret");
+//                         http.addHeader("Content-Type", "image/jpeg");
+//                         http.setReuse(false);
 
-                        int httpResponseCode = http.POST(pic->buf, pic->len);
-                        unsigned long duration = millis() - startTime;
+//                         int httpResponseCode = http.POST(pic->buf, pic->len);
+//                         unsigned long duration = millis() - startTime;
 
-                        if (httpResponseCode > 0) {
-                            Serial.printf("HTTP Success: %d (Duration: %lu ms) (Attempt %d/%d)\n", 
-                                httpResponseCode, 
-                                duration,
-                                attempts,
-                                maxRetries    
-                            );
-                            success = true;
-                        } else {
-                            Serial.printf("HTTP Error: %s (Code: %d) (Attempt %d/%d) \n", 
-                                http.errorToString(httpResponseCode).c_str(), 
-                                httpResponseCode,
-                                attempts,
-                                maxRetries
-                            );
-                        }
-                        http.end(); 
-                    }
-                    if (!success){
-                        Serial.printf("E: Transmission failed after %d retries", maxRetries);
-                    }
-                    esp_camera_fb_return(pic);
-            } else {
-                Serial.println("E: Camera capture failed - buffer unavailable.");
-            }
-            vTaskDelay(pdMS_TO_TICKS(1000));
-        }
-    }
-}
+//                         if (httpResponseCode > 0) {
+//                             Serial.printf("HTTP Success: %d (Duration: %lu ms) (Attempt %d/%d)\n", 
+//                                 httpResponseCode, 
+//                                 duration,
+//                                 attempts,
+//                                 maxRetries    
+//                             );
+//                             success = true;
+//                         } else {
+//                             Serial.printf("HTTP Error: %s (Code: %d) (Attempt %d/%d) \n", 
+//                                 http.errorToString(httpResponseCode).c_str(), 
+//                                 httpResponseCode,
+//                                 attempts,
+//                                 maxRetries
+//                             );
+//                         }
+//                         http.end(); 
+//                     }
+//                     if (!success){
+//                         Serial.printf("E: Transmission failed after %d retries", maxRetries);
+//                     }
+//                     esp_camera_fb_return(pic);
+//             } else {
+//                 Serial.println("E: Camera capture failed - buffer unavailable.");
+//             }
+//             vTaskDelay(pdMS_TO_TICKS(1000));
+//         }
+//     }
+// }
 
 
 
 void setup() {
     Serial.begin(115200);
 
-
     dataQueue = xQueueCreate(10, sizeof(uint8_t));
+    httpParams.dataQueue = dataQueue;
 
     pinMode(BTN_PIN, INPUT_PULLUP);
 
@@ -176,28 +182,11 @@ void setup() {
     }
     Serial.println("\nCamera Initialized");
 
-    xTaskCreate(httpTask, "HTTP_Task", 4096, NULL, 1, NULL);
+    xTaskCreate(httpTask, "HTTP_Task", 4096, (void*)&httpParams, 1, NULL);
     Serial.println("Ready! Press the button...");
 }
 
 void loop() {
-  currentState = digitalRead(BTN_PIN);
-  unsigned long currentTime = millis();
-
-  if (lastState == LOW && currentState == HIGH) {
-    Serial.println("Button Pressed!");
-    if (currentTime - lastSendTime >= sendInterval) {
-      xQueueSend(dataQueue, &dummy, 0);
-      lastSendTime = currentTime; 
-    } else {
-      // Calculate and display the remaining time
-      float timeLeft = (sendInterval - (currentTime - lastSendTime)) / 1000.0;
-      Serial.print("Cooldown active. Please wait ");
-      Serial.print(timeLeft);
-      Serial.println("s.");
-    }
-  }
-
-  lastState = currentState;
+  handleButtonLogic(BTN_PIN, dataQueue, 5000);
   delay(10); 
 }
