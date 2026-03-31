@@ -1,0 +1,15 @@
+html {
+  font-family: Arial;
+  display: inline-block;
+  margin: 0 auto;
+  text-align: center;
+  background-color: #f4f4f4;
+  color: #333;
+}
+
+h1 {
+  color: #0F3376;
+  padding: 2vh 1rem;
+  font-size: 2rem;
+  margin-bottom: 1rem;
+}
