@@ -2,13 +2,13 @@
 
 static unsigned long lastSendTime = 0;
 static uint8_t dummy = 1;
-static uint8_t lastState = LOW;
+static uint8_t lastState = HIGH;
 
 void handleButtonLogic(uint8_t BTN_PIN, QueueHandle_t dataQueue, unsigned long sendInterval){
     int currentState = digitalRead(BTN_PIN);
     unsigned long currentTime = millis();
 
-    if (lastState == LOW && currentState == HIGH) {
+    if (lastState == HIGH && currentState == LOW) {
         if (currentTime - lastSendTime >= sendInterval) {
             Serial.println("Button Pressed!");
             xQueueSend(dataQueue, &dummy, 0);
