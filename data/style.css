@@ -2,14 +2,85 @@ html {
   font-family: Arial;
   display: inline-block;
   margin: 0 auto;
-  text-align: center;
   background-color: #f4f4f4;
   color: #333;
+  max-width: 400px;
 }
 
 h1 {
   color: #0F3376;
-  padding: 2vh 1rem;
-  font-size: 2rem;
+  padding: .2rem 1rem;
+  font-size: 1.5rem;
   margin-bottom: 1rem;
 }
+
+.networks {
+  display: flex;
+  flex-direction: column;
+
+}
+
+.network {
+  background-color: #162a50;
+  border-radius: 1rem;
+  box-shadow: rgba(86, 85, 85, 0.388) 0 0.15rem 0.1rem;
+  padding: 1rem 1rem;
+  margin-bottom: .5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.network button {
+  background-color: #162a50;
+  color: #dbd9d9;
+  border: none;
+  font-weight: 500;
+  margin: 0.5rem 0 0.5rem 0;
+}
+
+.network button:hover {
+  color: #f4f4f4;
+}
+
+.network input {
+  background-color: #152849;
+  color: #f4f4f4;
+  border: none;
+  padding: .5rem 1rem 0.5rem 1rem ;
+  border-radius: 1rem;
+}
+
+.network input:active {
+  border: none;
+}
+
+.buttons {
+  margin-bottom: 1rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.buttons button {
+  padding: .7rem 0.5rem .7rem .5rem;
+  width: 100%;
+  border-radius: 1rem;
+  background-color: #dbd9d9;
+  border: 2px solid #dbd9d9;
+  box-shadow: rgba(0, 0, 0, 0.4) 0px 3px 4px;
+  font-size: 0.86rem;
+  color: #464646;
+}
+
+.buttons button:hover {
+  color: black;
+}
+
+.buttons button:disabled {
+  background-color: #ccc;
+  color: #666;
+  cursor: not-allowed;
+}
+
