@@ -4,8 +4,8 @@
 #include "AsyncTCP.h"
 #include "LittleFS.h"
 #include "ArduinoJson.h"
-#include "nvs_manager.h"
-#include "system_control.h"
+#include "core/nvs_manager.h"
+#include "core/system_control.h"
 
 AsyncWebServer  server(80);
 
@@ -71,6 +71,8 @@ static void handleSetupBody(AsyncWebServerRequest *request, uint8_t *data, size_
         if (NvsManager::writeWifiCredentials(&newCreds)){
             Serial.println("New Wifi credentials saved!");
         }
+    } else {
+        Serial.println("No ssid or password received");
     }
     if(restartFlag == 1){
         Serial.println("Restarting...");
@@ -79,16 +81,13 @@ static void handleSetupBody(AsyncWebServerRequest *request, uint8_t *data, size_
 
     Serial.printf("SSID: %s | Pass: %s | Restart: %d\n", newSSID, newPassword, restartFlag);
     
-    // Process data here
 }
 
-// 2. Define the Request Handler
 static void handleSetupRequest(AsyncWebServerRequest *request) {
     request->send(200, "text/plain", "Credentials Received");
 }
 
 void buildWebServer(){
-    // Initialize LittleFS 
     if(!LittleFS.begin()){
         Serial.println("An Error has occurred while mounting LittleFS");
         return;
@@ -106,12 +105,10 @@ void buildWebServer(){
     }
     Serial.println("***********************");
 
-    // Route for root / web page
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){
         request->send(LittleFS, "/index.html", String(), false);
     });
     
-    // Route to load style.css file
     server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request){
         request->send(LittleFS, "/style.css", "text/css");
     });

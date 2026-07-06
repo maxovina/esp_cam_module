@@ -1,6 +1,9 @@
-#include <WiFi.h>
 #include "wifi_connect.h"
-#include "nvs_manager.h"
+
+#include "core/nvs_manager.h"
+
+#include <WiFi.h>
+#include <esp_wifi.h>
 
 static IPAddress local_IP(10, 0, 0, 16);
 static IPAddress gateway(10, 0, 0, 138);
@@ -63,4 +66,15 @@ void connectToAP(){
         }
 
     }
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.println("Connection successful. Synchronizing NVS metadata.");
+        saveNewMeta();
+    } else {
+        Serial.println("Connection failed. Aborting NVS write to prevent data corruption.");
+    }
+
+    uint8_t currentChannel;
+    wifi_second_chan_t secondChannel;
+    esp_wifi_get_channel(&currentChannel, &secondChannel);
+    Serial.printf("Actual Radio Channel: %d\n", currentChannel);
 }

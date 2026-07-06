@@ -1,6 +1,8 @@
 #ifndef NVS_MANAGER_H
 #define NVS_MANAGER_H
 
+#include <Arduino.h>
+
 namespace NvsManager {
     struct WifiCredentials {
         char ssid[33];

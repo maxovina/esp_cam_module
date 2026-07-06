@@ -1,35 +1,53 @@
 const saveBtn = document.querySelector("#saveBtn");
+const exitSaveBtn = document.querySelector("#exitSaveBtn");
+const exitBtn = document.querySelector("#exitBtn");
 const container = document.getElementById("networks");
 let activeInput = null;
 let activeIndex = null;
 
-function updateSaveButtonState(activeInput) {
+function updateSaveButtonsState(activeInput) {
     console.log(activeInput.value)
     if (!saveBtn) return;
 
     if (!activeInput || activeInput.style.display === "none") {
         saveBtn.disabled = true;
+        exitSaveBtn.disabled = true;
         return;
     }
 
     saveBtn.disabled = activeInput.value.length < 8;
+    exitSaveBtn.disabled = activeInput.value.length < 8;
 }
 
 saveBtn.addEventListener("click", () => {
     let network_div = document.getElementById(activeIndex.toString());
     let ssid_element = network_div.querySelector(".trigger");
     console.log(`SSID: ${ssid_element.textContent} Password ${activeInput.value}`);
-    sendCredentials(ssid_element.textContent, activeInput.value);
+    sendCredentials(ssid_element.textContent, activeInput.value, 0);
 
     
 })
 
-async function sendCredentials(ssid, pass){
+exitSaveBtn.addEventListener("click", () => {
+    let network_div = document.getElementById(activeIndex.toString());
+    let ssid_element = network_div.querySelector(".trigger");
+    console.log(`SSID: ${ssid_element.textContent} Password ${activeInput.value}`);
+    sendCredentials(ssid_element.textContent, activeInput.value, 1);
+
+    
+})
+
+exitBtn.addEventListener("click", () => {
+    console.log("Shutting down...");
+    sendCredentials("", "", 1);
+})
+
+async function sendCredentials(ssid, pass, restart){
     try {
         const response = await fetch('/setup', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify([ssid, pass, 0])
+                                body: JSON.stringify([ssid, pass, restart])
                             });
     } catch (err) {
         console.error('Failed to fetch networks:', err);
@@ -74,7 +92,7 @@ async function loadNetworks() {
             inputField.placeholder = "Enter password";
 
             inputField.addEventListener("input", () => {
-                updateSaveButtonState(activeInput);
+                updateSaveButtonsState(activeInput);
             });
 
             networkDiv.addEventListener("click", () => {
@@ -88,7 +106,7 @@ async function loadNetworks() {
 
                 activeInput = inputField;
                 activeIndex = i;
-                updateSaveButtonState(activeInput);
+                updateSaveButtonsState(activeInput);
             });
 
             networkDiv.appendChild(ssidElement);

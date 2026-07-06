@@ -4,7 +4,7 @@
 #include <HTTPClient.h>
 #include "esp_camera.h"
 
-struct HttpTaskParams {
+struct httpTaskParams {
     QueueHandle_t dataQueue;
 };
 
