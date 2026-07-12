@@ -1,7 +1,6 @@
 #include "system_control.h"
 #include "deep_sleep_manager.h"
 #include "config/board_pins.h"
-#include "system_init.h"
 
 #include <WiFi.h>
 

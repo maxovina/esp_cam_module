@@ -41,11 +41,16 @@ namespace INIT {
         buttonParams.dataQueue = dataQueue;
         buttonParams.button_pin = BTN_PIN;
         buttonParams.cooldown = 5000; //ms
+        buttonParams.on_press = DS::reset_ds_timer;
         xTaskCreate(buttonTask, "BTN_TASK", 4096, (void*)&buttonParams, 1, NULL);
     }
 
     void init_system(){
         bootMode = DS::get_boot_type();
+        if (bootMode == BootType::SLEEP_WAKEUP){
+            DS::init_ds_timer();
+            
+        }
         triggerSetup = Sys::evaluate_setup_mode();
         Sys::init_restart_manager();
         if (triggerSetup){

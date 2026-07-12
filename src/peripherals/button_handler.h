@@ -3,10 +3,13 @@
 
 #include <Arduino.h>
 
+typedef void (*ActionCallback)();
+
 struct buttonTaskParams {
-    QueueHandle_t dataQueue;
+    QueueHandle_t dataQueue = NULL;
     int button_pin;
-    unsigned long cooldown;
+    unsigned long cooldown = 0;
+    ActionCallback on_press;
 };
 
 void buttonTask(void *pvParameters);
