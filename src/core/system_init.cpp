@@ -8,14 +8,17 @@
 #include "deep_sleep_manager.h"
 #include "peripherals/button_handler.h"
 #include "config/board_pins.h"
+#include "nvs_manager.h"
 
 #include "Arduino.h"
 
-static QueueHandle_t dataQueue;
+static QueueHandle_t dataQueue = NULL;
 static httpTaskParams httpParams;
 static buttonTaskParams buttonParams;
 static BootType bootMode;
+static WakeType wakeType;
 bool triggerSetup = false;
+static uint8_t dummy = 1;
 
 namespace INIT {
     static void init_wifi(){
@@ -43,36 +46,74 @@ namespace INIT {
         buttonParams.cooldown = 5000; //ms
         buttonParams.on_press = DS::reset_ds_timer;
         xTaskCreate(buttonTask, "BTN_TASK", 4096, (void*)&buttonParams, 1, NULL);
+        static uint8_t dummy = 1;
     }
 
-    void init_system(){
-        bootMode = DS::get_boot_type();
-        if (bootMode == BootType::SLEEP_WAKEUP){
-            DS::init_ds_timer();
-            
-        }
-        triggerSetup = Sys::evaluate_setup_mode();
-        Sys::init_restart_manager();
-        if (triggerSetup){
-            init_setup_mode();
-        } else {
-            init_normal_mode();
-        }
-    }
-
+    
     void init_setup_mode(){
         Serial.println("Entering setup mode");
         buildWebServer();
     }
-
+    
     void init_normal_mode(){
-        dataQueue = xQueueCreate(10, sizeof(uint8_t));
+        if (dataQueue == NULL){
+            dataQueue = xQueueCreate(10, sizeof(uint8_t));
+        }
         init_wifi();
         init_camera();
         init_http_task();
         init_button_task();
         DS::init_ds_timer();
         Serial.println("Ready! Press the button...");
+        
+    }
+    
+    BaseType_t check_for_btn_press(void) {
+        const TickType_t timeout_ticks = pdMS_TO_TICKS(9000);
+        const TickType_t poll_interval_ticks = pdMS_TO_TICKS(10);
+        const TickType_t debounce_ticks = pdMS_TO_TICKS(50);
+        
+        TickType_t start_ticks = xTaskGetTickCount();
 
+        while ((xTaskGetTickCount() - start_ticks) < timeout_ticks) {
+            if (digitalRead(BTN_PIN) == HIGH) {
+                vTaskDelay(debounce_ticks);
+                if (digitalRead(BTN_PIN) == HIGH) {
+                    return pdTRUE;
+                }
+            }
+            vTaskDelay(poll_interval_ticks);
+        }
+        
+        return pdFALSE;
+    }
+
+    void init_system(){
+        bootMode = DS::get_boot_type();
+        if (bootMode == BootType::SLEEP_WAKEUP){
+            wakeType = DS::get_wakeup_type();
+            if (wakeType == WakeType::PIR){
+                Serial.println("Woke up from PIR");
+                if (check_for_btn_press() == pdTRUE){
+                    Serial.println("Button pressed, continuing system initialization");
+                   
+                } else {
+                    Serial.println("No activity detected returning back to sleep");
+                    DS::init_ds();
+                    return;
+                }
+            }
+            dataQueue = xQueueCreate(10, sizeof(uint8_t));
+            xQueueSend(dataQueue, &dummy, 0);
+        } else {
+            NvsManager::incrementBootCount();
+            triggerSetup = Sys::evaluate_setup_mode();
+            Sys::init_restart_manager();
+            if (triggerSetup){
+                init_setup_mode();
+                return;
+            }  
+        }
+        init_normal_mode();
     }
 }

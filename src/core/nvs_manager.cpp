@@ -56,4 +56,30 @@ namespace NvsManager {
 
         return true;
     }
+
+    bool getDevInfo(DevInfo* dev_info){
+        if (dev_info == nullptr) return false;
+
+        if (!prefs.begin("dev-info", true)) return false;
+
+        size_t serialNoLen = prefs.getString("serial_no", dev_info->serial_no, sizeof(dev_info->serial_no));
+
+        bool bootCountExists = prefs.isKey("boot_count");
+        dev_info->boot_count = prefs.getUInt("boot_count", 0);
+
+        prefs.end();
+        
+        return (serialNoLen > 0 && bootCountExists);
+
+    }
+
+    bool incrementBootCount(){
+        if (!prefs.begin("dev-info", false)) return false;
+
+        uint32_t currentCount = prefs.getUInt("boot_count", 0);
+        size_t bytesStored = prefs.putUInt("boot_count", ++currentCount);
+
+        prefs.end();
+        return bytesStored > 0;
+    }
 }

@@ -13,14 +13,23 @@ namespace NvsManager {
         uint8_t bssid[6];
         int32_t channel;
     };
+
+    struct DevInfo {
+        char serial_no[25];
+        uint32_t boot_count;
+    };
     
     bool getWifiCredentials(WifiCredentials* creds);
     
     bool getWifiMeta(WifiMeta* meta);
     
+    bool getDevInfo(DevInfo* dev_info);
+
     bool writeWifiCredentials(const WifiCredentials* creds);
     
     bool writeWifiMeta(const WifiMeta* meta);
+
+    bool incrementBootCount();
 }
 
 

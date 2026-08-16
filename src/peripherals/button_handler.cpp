@@ -4,19 +4,11 @@ static unsigned long lastSendTime = 0;
 static uint8_t dummy = 1;
 static uint8_t lastState = LOW; 
 
-void buttonTask(void *pvParameters){
-    buttonTaskParams* params = (buttonTaskParams*)pvParameters;
-
-    for(;;){
-        handleButtonLogic(params);
-        vTaskDelay(pdMS_TO_TICKS(10));
-    }
-}
 
 void handleButtonLogic(buttonTaskParams* params){
     int currentState = digitalRead(params->button_pin);
     unsigned long currentTime = millis();
-
+    
     if (lastState == LOW && currentState == HIGH) {
         if (currentTime - lastSendTime >= params->cooldown) {
             Serial.println("Button Pressed!");
@@ -35,4 +27,12 @@ void handleButtonLogic(buttonTaskParams* params){
         }
     }
     lastState = currentState;
+}
+void buttonTask(void *pvParameters){
+    buttonTaskParams* params = (buttonTaskParams*)pvParameters;
+
+    for(;;){
+        handleButtonLogic(params);
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
 }
